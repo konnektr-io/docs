@@ -12,13 +12,20 @@ ENV NEXT_PUBLIC_GTM_ID=$GTM_ID
 # Install git for fumadocs lastModified plugin
 RUN apk add --no-cache git
 
-# Install pnpm (lockfileVersion 9.0 => pnpm 9+; pin to 9.x for reproducibility)
-RUN npm install -g pnpm@9
+# Install pnpm. Deliberately pnpm 10, not 9: pnpm 9 treats the repo's
+# pnpm-workspace.yaml (onlyBuiltDependencies, no `packages:` field) as a
+# broken workspace and fails every `pnpm run` with
+# "packages field missing or empty" — pnpm 10 handles that file correctly.
+# Lockfile is lockfileVersion 9.0, which pnpm 10 reads natively.
+RUN npm install -g pnpm@10
 
 WORKDIR /app
 
-# Install dependencies with scripts ignored to avoid "vite" module errors
-COPY package.json pnpm-lock.yaml ./
+# Install dependencies with scripts ignored to avoid "vite" module errors.
+# Copy pnpm-workspace.yaml too: the frozen install reads onlyBuiltDependencies
+# from it, and the later `pnpm build` needs it present to recognise the
+# workspace root.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
 # Copy all source and build the app
