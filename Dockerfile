@@ -1,5 +1,9 @@
 ### ---- Build Stage ----
-FROM node:lts-alpine AS builder
+# Pinned Node: `lts-alpine` floated to a build without corepack on PATH
+# (`corepack: not found`, exit 127), which broke every PR build. Pin the
+# major that the lockfile/@types/node target (24) and install pnpm via npm
+# explicitly instead of relying on the bundled corepack shim.
+FROM node:24-alpine AS builder
 
 # Accept build arguments
 ARG GTM_ID
@@ -8,8 +12,8 @@ ENV NEXT_PUBLIC_GTM_ID=$GTM_ID
 # Install git for fumadocs lastModified plugin
 RUN apk add --no-cache git
 
-# Install pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# Install pnpm (lockfileVersion 9.0 => pnpm 9+; pin to 9.x for reproducibility)
+RUN npm install -g pnpm@9
 
 WORKDIR /app
 
@@ -22,7 +26,8 @@ COPY . .
 RUN pnpm build
 
 ### ---- Runtime Stage ----
-FROM node:lts-alpine AS runtime
+# Same Node major as the builder (keep in sync; runtime only needs `node server.js`).
+FROM node:24-alpine AS runtime
 
 WORKDIR /app
 
